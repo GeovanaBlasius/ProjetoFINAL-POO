@@ -2,28 +2,102 @@
 
 Gestão agrícola para pequenos e médios produtores: safras, culturas, colheitas, gastos, vendas, estoque e relatórios de lucro, custo por hectare e produtividade. Site responsivo, instalável como PWA, pensado para uso no celular no meio da lavoura ou no computador do escritório.
 
+![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot 3.3](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F) ![React 18](https://img.shields.io/badge/React-18-61DAFB) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791) ![Status](https://img.shields.io/badge/status-em%20uso%20real-brightgreen)
+
 ![Painel do RuralManager](docs/screenshots/painel-desktop.jpg)
 
 ## Sumário
 
 - [Sobre o projeto](#sobre-o-projeto)
-- [Modelo de dados](#modelo-de-dados)
-- [Regras de negócio](#regras-de-negócio)
 - [Funcionalidades](#funcionalidades)
 - [Tecnologias](#tecnologias)
 - [Capturas de tela](#capturas-de-tela)
+- [Arquitetura e estrutura de pastas](#arquitetura-e-estrutura-de-pastas)
+- [Modelo de dados](#modelo-de-dados)
+- [Regras de negócio](#regras-de-negócio)
 - [Como rodar localmente](#como-rodar-localmente)
+- [Testes](#testes)
 - [Variáveis de ambiente](#variáveis-de-ambiente)
 - [Deploy](#deploy)
 - [Segurança](#segurança)
 - [Limitações conhecidas](#limitações-conhecidas)
-- [Status do projeto](#status-do-projeto)
+- [Status do projeto e próximos passos](#status-do-projeto-e-próximos-passos)
+- [Documentação complementar](#documentação-complementar)
+- [Autoria](#autoria)
 
 ## Sobre o projeto
 
-Começou como o trabalho final de Programação Orientada a Objetos I no IFC Campus Rio do Sul, em Java puro com DAO e MySQL (essa versão fica arquivada, só para referência). Depois foi reescrito do zero como produto completo: API em Spring Boot, frontend em React, banco Postgres, autenticação própria, pensado desde o início para uso real por produtores rurais, não só como exercício acadêmico.
+Começou como o trabalho final de Programação Orientada a Objetos I no IFC Campus Rio do Sul, em Java puro com DAO e MySQL (essa versão fica arquivada em [`legacy/`](legacy/README.md), só para referência). Depois foi reescrito do zero como produto completo: API em Spring Boot, frontend em React, banco Postgres, autenticação própria, pensado desde o início para uso real por produtores rurais, não só como exercício acadêmico.
 
-O modelo de dados em si vem de um trabalho anterior, de **Banco de Dados I** (mesmo curso, com Davi Bianchi Ayres), que fez a modelagem conceitual completa a partir do cenário de produtores rurais — ver `docs/academico/`.
+O modelo de dados em si vem de um trabalho anterior, de **Banco de Dados I** (mesmo curso, com Davi Bianchi Ayres, prof.ª Patricia Blini Estivalete), que fez a modelagem conceitual completa a partir do cenário de produtores rurais — ver [`docs/academico/`](docs/academico/) e [`docs/CONTEXTO.md`](docs/CONTEXTO.md).
+
+## Funcionalidades
+
+- Cadastro de Safra, Cultura, Colheita, Gasto, Venda e Cliente, com atalho de criação rápida ("+ Novo(a)") direto de dentro de qualquer formulário que dependa de um cadastro ainda inexistente.
+- Painel com receita, custo, resultado e área plantada por safra.
+- Controle de estoque por colheita: colhido, vendido, destinado a outros fins e saldo disponível.
+- Equipe: o produtor convida operadores (cônjuge, filho, contador) para lançar dados na mesma conta, sem acesso a configurações nem à gestão da equipe.
+- Recuperação de senha por e-mail, com código de 6 dígitos (via Resend).
+- Canal de suporte: o usuário relata problemas e um painel de administrador acompanha e resolve.
+- Catálogos compartilhados entre produtores (produtos, unidades de medida, categorias de gasto, destinos), mantidos por um administrador.
+- Instalável como PWA: ícone na tela inicial, abre em tela cheia.
+- Relatório da safra exportável: **planilha CSV** (abre direto no Excel em português, com proteção contra fórmulas injetadas) e **PDF** pelo botão "Salvar em PDF" (usa a impressão do navegador, com layout próprio para papel; funciona offline).
+- Gráficos: resultado por cultura, gastos por categoria (no relatório da safra) e produtividade em kg/ha de cada produto ao longo das safras (no painel).
+- Lançamentos sem internet: gasto, colheita e saída criados offline ficam guardados no aparelho e são enviados sozinhos quando a conexão volta; se o servidor recusar algum, ele aparece com o motivo para você descartar ou corrigir. Vendas e cadastros que dependem de outro registro novo exigem conexão. As listas de apoio (safras, culturas...) só aparecem offline se já tiverem sido carregadas na sessão aberta.
+- Aviso de "servidor acordando": na hospedagem gratuita a API dorme; o app avisa, repete a chamada sozinho por até cerca de 1 minuto e já "cutuca" a API ao abrir a tela de entrada.
+- Seletores de colheita e cliente com busca pelo nome e "Mostrar mais" (20 por vez), no lugar do corte fixo em 100 itens.
+
+## Tecnologias
+
+| Camada | Tecnologias |
+|---|---|
+| Backend | Java 21, Spring Boot 3.3, Spring Security (JWT stateless, HS256), Spring Data JPA/Hibernate, Flyway, Actuator, springdoc-openapi |
+| Banco | PostgreSQL (Supabase), migrations versionadas `V1` a `V12` |
+| Frontend | React 18, TypeScript, Vite, TanStack Query, React Router, vite-plugin-pwa |
+| Testes | JUnit 5, Spring Boot Test, Testcontainers (Postgres real), Vitest |
+| Infraestrutura | Docker, docker compose, nginx, Render.com (`render.yaml`) |
+
+## Capturas de tela
+
+| Painel (desktop) | Menu organizado (mobile) |
+| --- | --- |
+| ![Painel](docs/screenshots/painel-desktop.jpg) | ![Menu](docs/screenshots/menu-mobile.jpg) |
+
+## Arquitetura e estrutura de pastas
+
+API REST stateless em Spring Boot (pacote `br.com.ruralmanager`, organizado por domínio, com nomes em português) e um front React separado que conversa com ela por `/api`. O produtor de cada requisição vem sempre do token JWT, e toda consulta é filtrada pelo dono.
+
+```
+.
+├── src/main/java/br/com/ruralmanager/
+│   ├── auth/        # cadastro, login, verificação de e-mail, recuperação de senha, admin inicial
+│   ├── seguranca/   # JWT, configuração do Spring Security, limitador de tentativas
+│   ├── produtor/    # produtor (dono dos dados)
+│   ├── producao/    # safra, cultura, colheita, gasto, saída
+│   ├── comercial/   # cliente, fatura (venda) e itens
+│   ├── catalogo/    # produtos, unidades de medida, categorias de gasto, destinos
+│   ├── relatorio/   # painel e relatório da safra (SQL agregado)
+│   ├── suporte/     # chamados de suporte
+│   ├── email/       # envio de e-mail (Resend)
+│   ├── demo/        # carga dos dados de exemplo do trabalho
+│   ├── comum/       # paginação, erros padronizados, validação de CPF/CNPJ, datas
+│   └── config/      # auditoria JPA, relógio
+├── src/main/resources/
+│   ├── application.yml
+│   └── db/migration/      # V1__produtor.sql ... V12__verificacao_email.sql
+├── src/test/              # testes unitários (*Test) e de integração (*IT)
+├── frontend/              # React + Vite + PWA (CRUD genérico em src/resources/definicoes.ts)
+│   ├── src/pages/         # Painel, Cadastros, Estoque, Vendas, Relatório da safra, Equipe, Admin de suporte...
+│   ├── src/api/           # cliente HTTP, sessão e tipos
+│   ├── src/lib/           # exportação CSV, fila offline, formatação
+│   └── nginx.conf         # servidor do front em produção (CSP, proxy /api)
+├── docs/                  # CONTEXTO, REGRAS, OPERACAO, material acadêmico e capturas
+├── legacy/                # protótipo antigo (Java + MySQL, trabalho de POO I)
+├── scripts/backup-banco.ps1
+├── Dockerfile             # imagem da API
+├── docker-compose.yml     # API + front locais
+└── render.yaml            # blueprint de deploy no Render
+```
 
 ## Modelo de dados
 
@@ -99,50 +173,47 @@ Mapa completo, regra a regra: do enunciado do trabalho de Banco de Dados (RN01 e
 até a migração ou classe Java que garante cada uma hoje, e o teste que cobre (ou ainda não
 cobre) cada uma. [`docs/REGRAS.md`](docs/REGRAS.md).
 
-## Funcionalidades
-
-- Cadastro de Safra, Cultura, Colheita, Gasto, Venda e Cliente, com atalho de criação rápida ("+ Novo(a)") direto de dentro de qualquer formulário que dependa de um cadastro ainda inexistente.
-- Painel com receita, custo, resultado e área plantada por safra.
-- Controle de estoque por colheita: colhido, vendido, destinado a outros fins e saldo disponível.
-- Equipe: o produtor convida operadores (cônjuge, filho, contador) para lançar dados na mesma conta, sem acesso a configurações nem à gestão da equipe.
-- Recuperação de senha por e-mail, com código de 6 dígitos (via Resend).
-- Canal de suporte: o usuário relata problemas e um painel de administrador acompanha e resolve.
-- Catálogos compartilhados entre produtores (produtos, unidades de medida, categorias de gasto, destinos), mantidos por um administrador.
-- Instalável como PWA: ícone na tela inicial, abre em tela cheia.
-- Relatório da safra exportável: **planilha CSV** (abre direto no Excel em português, com proteção contra fórmulas injetadas) e **PDF** pelo botão "Salvar em PDF" (usa a impressão do navegador, com layout próprio para papel; funciona offline).
-- Gráficos: resultado por cultura, gastos por categoria (no relatório da safra) e produtividade em kg/ha de cada produto ao longo das safras (no painel).
-- Lançamentos sem internet: gasto, colheita e saída criados offline ficam guardados no aparelho e são enviados sozinhos quando a conexão volta; se o servidor recusar algum, ele aparece com o motivo para você descartar ou corrigir. Vendas e cadastros que dependem de outro registro novo exigem conexão. As listas de apoio (safras, culturas...) só aparecem offline se já tiverem sido carregadas na sessão aberta.
-- Aviso de "servidor acordando": na hospedagem gratuita a API dorme; o app avisa, repete a chamada sozinho por até cerca de 1 minuto e já "cutuca" a API ao abrir a tela de entrada.
-- Seletores de colheita e cliente com busca pelo nome e "Mostrar mais" (20 por vez), no lugar do corte fixo em 100 itens.
-
-## Tecnologias
-
-**Backend:** Java 21, Spring Boot 3, Spring Security (JWT stateless), Spring Data JPA/Hibernate, Flyway, PostgreSQL (Supabase).
-
-**Frontend:** React 18, TypeScript, Vite, TanStack Query, vite-plugin-pwa.
-
-**Infraestrutura:** Docker, nginx, Render.com.
-
-## Capturas de tela
-
-| Painel (desktop) | Menu organizado (mobile) |
-| --- | --- |
-| ![Painel](docs/screenshots/painel-desktop.jpg) | ![Menu](docs/screenshots/menu-mobile.jpg) |
-
 ## Como rodar localmente
 
-Requisitos: JDK 21, Maven 3.9+, Node 20+.
+### Pré-requisitos
+
+- JDK 21 e Maven 3.9+
+- Node 20+ (o Dockerfile do front usa Node 20)
+- Um Postgres acessível (Supabase ou local); as tabelas são criadas pelo Flyway na subida
+- Docker, para os testes de integração e para o `docker compose`
+
+### Passo a passo
 
 ```bash
 cp .env.example .env        # preencha RM_DB_URL, RM_DB_PASSWORD, RM_JWT_SECRET
 set -a; source .env; set +a
-mvn spring-boot:run          # API em :8080
-cd frontend && npm install && npm run dev   # app em :5173
+mvn spring-boot:run          # API em :8080 (confira /actuator/health/readiness)
+cd frontend && npm install && npm run dev   # app em :5173, com proxy /api -> :8080
 ```
 
-Testes: `mvn test` (API) e `cd frontend && npm test`.
+Sem chave do Resend, use `RM_EXIGIR_VERIFICACAO_EMAIL=false` só em desenvolvimento para conseguir criar conta.
+
+### Com Docker
+
+```bash
+docker compose up --build    # API + front (nginx) em http://localhost:8081
+```
+
+## Testes
+
+| Comando | O que roda |
+|---|---|
+| `mvn test` | Testes unitários (`*Test`) e de integração (`*IT`). Os de integração sobem um Postgres real com Testcontainers, então **o Docker precisa estar ligado**. |
+| `cd frontend && npm test` | Testes de lógica do front com Vitest (cliente HTTP e retentativa, formatação, exportação, fila offline). |
+| `cd frontend && npm run build` | Checagem de tipos (`tsc --noEmit`) e build de produção. |
+
+Os testes de integração cobrem isolamento entre produtores, estoque e concorrência, regras de data, login/recuperação/verificação de e-mail, perfis (Operador/Produtor/Admin), contrato do relatório, busca, superfície exposta da API e carga de demonstração. O perfil `test` (`src/test/resources/application-test.yml`) usa um segredo JWT fixo que existe só para os testes; não o reutilize em produção.
+
+Rode os dois lados antes de cada commit.
 
 ## Variáveis de ambiente
+
+Modelo completo em [`.env.example`](.env.example).
 
 | Variável | Descrição |
 |---|---|
@@ -175,7 +246,7 @@ Testes: `mvn test` (API) e `cd frontend && npm test`.
 
 O deploy acontece sozinho a cada push na `main`; as migrations novas rodam na subida da API.
 
-No plano gratuito, cada serviço "dorme" depois de 15 min sem acesso e demora alguns segundos para acordar na próxima visita. O deploy acontece automaticamente a cada push na branch `main`.
+No plano gratuito, cada serviço "dorme" depois de 15 min sem acesso e demora alguns segundos para acordar na próxima visita.
 
 Em qualquer outra hospedagem separada (front e API em domínios diferentes), builde o front com `VITE_API_URL=https://sua-api` e ajuste `RM_CORS_ORIGENS` na API para a URL do front. A API é stateless: escala horizontalmente atrás de um balanceador.
 
@@ -206,6 +277,27 @@ Decisões tomadas de propósito ou pontos ainda abertos, para ninguém descobrir
 - **Testes de interface:** o front tem testes de lógica (formatação, exportação, fila offline, retentativa), mas não testes automáticos de tela; as telas dependem de conferência manual.
 - **Ainda não coberto por teste dedicado:** algumas regras de validação simples (ver o fim de [`docs/REGRAS.md`](docs/REGRAS.md)).
 
-## Status do projeto
+## Status do projeto e próximos passos
 
 Backend e frontend verificados de ponta a ponta (compilação, testes, Supabase real, navegador): cadastro, safra, cultura, colheita, gasto, venda, painel, suporte (relatar problemas), recuperação de senha por e-mail e painel de administrador. Em uso real desde novembro de 2026.
+
+Próximos passos possíveis (ver também as limitações acima):
+
+- Integração contínua (GitHub Actions) rodando `mvn test` e o build/testes do front a cada push e pull request.
+- Testes automáticos de tela para os fluxos principais.
+- Backup automático do banco.
+- Exportação em XLSX e PDF gerado no servidor.
+
+## Documentação complementar
+
+- [`docs/CONTEXTO.md`](docs/CONTEXTO.md): origem do projeto, entidades, regras centrais e decisões.
+- [`docs/REGRAS.md`](docs/REGRAS.md): regras de negócio, onde cada uma é garantida e qual teste cobre.
+- [`docs/OPERACAO.md`](docs/OPERACAO.md): backup, restauração e checagens de produção.
+- [`docs/academico/`](docs/academico/): enunciados, DER, script SQL e consultas da disciplina de Banco de Dados I.
+- [`legacy/README.md`](legacy/README.md): protótipo original em Java + MySQL.
+
+## Autoria
+
+Desenvolvido por [Geovana Blasius](https://github.com/GeovanaBlasius), Ciência da Computação, IFC Campus Rio do Sul.
+
+Modelagem de dados original (Banco de Dados I) feita com Davi Bianchi Ayres, sob orientação da prof.ª Patricia Blini Estivalete.

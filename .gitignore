@@ -18,3 +18,10 @@ legacy/backups/
 
 # Backups do banco (contem dados pessoais): nunca no Git
 backups/
+
+# Gerados pelo front (Vite/PWA/Vitest) e pelo sistema
+frontend/dev-dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
